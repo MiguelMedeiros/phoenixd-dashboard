@@ -100,3 +100,33 @@ for (const [path, packages] of Object.entries(vulnerableRanges)) {
     });
   }
 }
+
+// December 2026 advisories. Each entry lists every vulnerable [introduced, fixed)
+// range, so older major lines outside the ranges stay allowed.
+const lockfiles = [
+  'package-lock.json',
+  'backend/package-lock.json',
+  'frontend/package-lock.json',
+  'e2e/package-lock.json',
+];
+const advisoryRanges = {
+  // GHSA-37g9-w4hg-h9qr (ws memory exhaustion via unbounded pong responses)
+  ws: [
+    [[7, 0, 0], [7, 5, 14]],
+    [[8, 0, 0], [8, 23, 0]],
+  ],
+  // GHSA-m6qr-m48x-3xhh (cross-spawn argument injection on Windows)
+  'cross-spawn': [[[7, 0, 4], [7, 1, 0]]],
+  // GHSA-3924-r96c-gp9w (minimatch shared matcher cache proto key bypass)
+  minimatch: [[[11, 0, 6], [11, 0, 10]]],
+};
+
+for (const path of lockfiles) {
+  for (const [name, ranges] of Object.entries(advisoryRanges)) {
+    for (const [introduced, fixed] of ranges) {
+      test(`${path} keeps ${name} outside ${introduced.join('.')} - ${fixed.join('.')}`, () => {
+        assertOutsideRange(path, name, introduced, fixed);
+      });
+    }
+  }
+}
