@@ -14,3 +14,20 @@ test('E2E job uses a commit-pinned cypress-io/github-action v7 or newer', () => 
   assert.ok(uses, 'cypress-io/github-action must be pinned to a 40-char SHA with a "# vX.Y.Z" comment');
   assert.ok(Number(uses[2]) >= 7, `cypress-io/github-action v${uses[2]} is below v7`);
 });
+
+// Chrome 158 rejects the `Storage.clearDataForOrigin` call Cypress makes with
+// origin '*' when it opens the second spec ("* is not a valid URL"), so the
+// E2E job aborts after the first spec. Fixed in Cypress 16.3.0
+// (cypress-io/cypress#35195).
+test('E2E lockfile resolves Cypress 16.3.0 or newer for Chrome 158+', () => {
+  const lock = JSON.parse(
+    readFileSync(new URL('../e2e/package-lock.json', import.meta.url), 'utf8')
+  );
+  const version = lock.packages['node_modules/cypress']?.version;
+  assert.ok(version, 'cypress missing from e2e/package-lock.json');
+  const [major, minor] = version.split('.').map(Number);
+  assert.ok(
+    major > 16 || (major === 16 && minor >= 3),
+    `cypress ${version} aborts on Chrome 158 (needs >= 16.3.0)`
+  );
+});
