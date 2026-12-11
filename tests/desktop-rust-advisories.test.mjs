@@ -36,6 +36,11 @@ const FLOORS = {
   anyhow: '1.0.103',
   // RUSTSEC-2026-0592: stack overflow in Url::origin() on nested blob: URLs
   url: '2.5.9',
+  // RUSTSEC-2026-0594: private cookie nonces can repeat in forked processes
+  cookie: '0.18.3',
+  // RUSTSEC-2026-0649 / -0650 / -0659: RawValue validation, stack overflow,
+  // non-UTF-8 error message
+  serde_json: '1.0.157',
 };
 
 for (const [name, floor] of Object.entries(FLOORS)) {
