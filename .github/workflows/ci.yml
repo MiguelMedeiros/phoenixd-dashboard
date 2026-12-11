@@ -89,6 +89,10 @@ jobs:
 
       - name: Build frontend
         working-directory: ./frontend
+        env:
+          # The service worker precaches the background videos and proxies
+          # page/API requests, which stalls cy.visit page loads under Cypress.
+          DISABLE_PWA: 'true'
         run: npm run build
 
       - name: Run Cypress E2E tests
