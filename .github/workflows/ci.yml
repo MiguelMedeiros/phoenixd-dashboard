@@ -62,6 +62,9 @@ jobs:
       - name: Build
         run: npm run build
 
+      - name: Check service worker precache has no media
+        run: node scripts/check-sw-precache.mjs
+
   e2e:
     name: E2E Tests
     runs-on: ubuntu-latest

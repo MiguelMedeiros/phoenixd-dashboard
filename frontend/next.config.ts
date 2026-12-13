@@ -18,6 +18,10 @@ const withSerwist = withSerwistInit({
   scope: '/',
   // Reload page when online after offline
   reloadOnOnline: true,
+  // Precache public/ except media: the background videos (~50 MB) are fetched
+  // on demand and kept by the runtime video cache. glob ignores "!" negations
+  // here, so the exclusion is an extglob.
+  globPublicPatterns: ['**/!(*.@(mp4|webm|mov|m4v|mp3|wav|ogg))'],
 });
 
 const nextConfig: NextConfig = {
