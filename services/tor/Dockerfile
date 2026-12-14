@@ -1,4 +1,4 @@
-FROM alpine:3.19
+FROM alpine:3.25
 
 # Install Tor
 RUN apk add --no-cache tor curl && \
