@@ -35,7 +35,7 @@
     "@types/cors": "^2.8.17",
     "@types/dockerode": "^3.3.47",
     "@types/express": "^5.0.0",
-    "@types/node": "^22.10.2",
+    "@types/node": "^26.6.12",
     "@types/supertest": "^6.0.2",
     "@types/ws": "^8.5.13",
     "eslint": "^9.17.0",
