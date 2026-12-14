@@ -27,7 +27,7 @@
     "@types/node": "^20.10.6",
     "@types/qrcode": "^1.5.5",
     "@types/crypto-js": "^4.2.2",
-    "typescript": "^5.3.3",
+    "typescript": "^7.0.2",
     "tsx": "^4.7.0"
   }
 }
