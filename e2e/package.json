@@ -21,6 +21,6 @@
   },
   "devDependencies": {
     "cypress": "^16.5.1",
-    "typescript": "^5.8.3"
+    "typescript": "^7.0.2"
   }
 }
