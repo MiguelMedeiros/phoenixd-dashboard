@@ -1,4 +1,4 @@
-FROM node:20-alpine AS base
+FROM node:26-alpine AS base
 
 # Install netcat, curl for health checks, and docker CLI for container management
 RUN apk add --no-cache netcat-openbsd curl docker-cli docker-cli-compose
