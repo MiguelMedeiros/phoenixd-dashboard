@@ -119,6 +119,29 @@ const advisoryRanges = {
   'cross-spawn': [[[7, 0, 4], [7, 1, 0]]],
   // GHSA-3924-r96c-gp9w (minimatch shared matcher cache proto key bypass)
   minimatch: [[[11, 0, 6], [11, 0, 10]]],
+  // GHSA-p4f5-76q4-ffq7 (vite network-exposed dev server remote code execution)
+  vite: [
+    [[4, 0, 0], [6, 4, 6]],
+    [[7, 0, 0], [7, 3, 8]],
+    [[8, 0, 0], [8, 1, 7]],
+    [[8, 2, 0], [8, 2, 5]],
+    [[8, 3, 0], [8, 3, 7]],
+  ],
+  // GHSA-wp8c-jm64-5g84 (parse5 surrogate pairing denial of service, via jsdom)
+  parse5: [[[7, 0, 0], [8, 1, 1]]],
+  // GHSA-6746-99mh-37fc (axios uncaught exception in fetch cleanup, via wait-on)
+  axios: [[[1, 7, 6], [1, 21, 0]]],
+  // GHSA-rfgr-cjwv-66j6 (semver range parsing ReDoS)
+  semver: [
+    [[0, 0, 0], [5, 7, 3]],
+    [[6, 0, 0], [6, 3, 2]],
+    [[7, 0, 0], [7, 8, 6]],
+  ],
+  // GHSA-67xj-gfww-g738 (postcss-selector-parser quadratic selector parsing)
+  'postcss-selector-parser': [
+    [[4, 0, 0], [6, 1, 6]],
+    [[7, 0, 0], [7, 1, 8]],
+  ],
 };
 
 for (const path of lockfiles) {
