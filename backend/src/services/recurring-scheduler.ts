@@ -1,5 +1,6 @@
 import { prisma, phoenixd, broadcastPayment } from '../index.js';
 import { calculateNextRunAt } from '../routes/recurring-payments.js';
+import { payLightningAddress } from './lightning-address.js';
 
 type RecurringPaymentFrequency =
   | 'every_minute'
@@ -10,143 +11,6 @@ type RecurringPaymentFrequency =
   | 'daily'
   | 'weekly'
   | 'monthly';
-
-/**
- * Pay Lightning Address with fallback to manual LNURL resolution
- * (same logic as backend route /api/phoenixd/paylnaddress)
- */
-async function payLnAddressWithFallback(params: {
-  address: string;
-  amountSat: number;
-  message?: string;
-}): Promise<{
-  recipientAmountSat: number;
-  routingFeeSat: number;
-  paymentId: string;
-  paymentHash: string;
-  paymentPreimage: string;
-}> {
-  const { address, amountSat, message } = params;
-
-  // Try phoenixd's native paylnaddress first
-  try {
-    const result = (await phoenixd.payLnAddress({
-      address,
-      amountSat,
-      message,
-    })) as {
-      reason?: string;
-      recipientAmountSat: number;
-      routingFeeSat: number;
-      paymentId: string;
-      paymentHash: string;
-      paymentPreimage: string;
-    };
-
-    // Check if payment actually succeeded (phoenixd returns 200 even on failure)
-    if (result.reason) {
-      throw new Error(result.reason);
-    }
-
-    return {
-      recipientAmountSat: result.recipientAmountSat,
-      routingFeeSat: result.routingFeeSat,
-      paymentId: result.paymentId,
-      paymentHash: result.paymentHash,
-      paymentPreimage: result.paymentPreimage,
-    };
-  } catch (phoenixdError) {
-    const errorMessage = (phoenixdError as Error).message;
-    // If it's a network/DNS error from phoenixd connecting to the LN address domain,
-    // try manual resolution. For other errors (including payment failures), throw immediately.
-    const isNetworkError =
-      errorMessage.includes('could not connect') || errorMessage.includes('cannot resolve');
-
-    if (!isNetworkError) {
-      throw phoenixdError;
-    }
-
-    console.log('[Recurring] Phoenixd cannot resolve address, trying manual LNURL resolution...');
-  }
-
-  // Manual LNURL resolution as fallback
-  // Parse Lightning Address (user@domain.com -> https://domain.com/.well-known/lnurlp/user)
-  const [user, domain] = address.split('@');
-  if (!user || !domain) {
-    throw new Error('Invalid Lightning Address format');
-  }
-
-  // Fetch LNURL metadata
-  const lnurlUrl = `https://${domain}/.well-known/lnurlp/${user}`;
-  console.log(`[Recurring] Fetching LNURL from: ${lnurlUrl}`);
-  const lnurlResponse = await fetch(lnurlUrl);
-  if (!lnurlResponse.ok) {
-    throw new Error(`Failed to fetch LNURL: ${lnurlResponse.status}`);
-  }
-
-  const lnurlData = (await lnurlResponse.json()) as {
-    status?: string;
-    tag?: string;
-    callback?: string;
-    minSendable?: number;
-    maxSendable?: number;
-    commentAllowed?: number;
-  };
-
-  if (lnurlData.status === 'ERROR') {
-    throw new Error(`LNURL error: ${JSON.stringify(lnurlData)}`);
-  }
-
-  if (lnurlData.tag !== 'payRequest') {
-    throw new Error('Not a valid LNURL-pay endpoint');
-  }
-
-  // Check amount bounds (LNURL uses millisats)
-  const amountMsat = amountSat * 1000;
-  if (lnurlData.minSendable && amountMsat < lnurlData.minSendable) {
-    throw new Error(`Amount too low. Minimum: ${lnurlData.minSendable / 1000} sats`);
-  }
-  if (lnurlData.maxSendable && amountMsat > lnurlData.maxSendable) {
-    throw new Error(`Amount too high. Maximum: ${lnurlData.maxSendable / 1000} sats`);
-  }
-
-  // Request invoice from callback
-  const callbackUrl = new URL(lnurlData.callback!);
-  callbackUrl.searchParams.set('amount', amountMsat.toString());
-  if (message && lnurlData.commentAllowed && message.length <= lnurlData.commentAllowed) {
-    callbackUrl.searchParams.set('comment', message);
-  }
-
-  console.log(`[Recurring] Requesting invoice from: ${callbackUrl.toString()}`);
-  const invoiceResponse = await fetch(callbackUrl.toString());
-  if (!invoiceResponse.ok) {
-    throw new Error(`Failed to get invoice: ${invoiceResponse.status}`);
-  }
-
-  const invoiceData = (await invoiceResponse.json()) as {
-    status?: string;
-    pr?: string;
-    routes?: unknown[];
-  };
-
-  if (invoiceData.status === 'ERROR' || !invoiceData.pr) {
-    throw new Error('Failed to get invoice from Lightning Address');
-  }
-
-  // Pay the invoice using phoenixd
-  console.log(`[Recurring] Paying invoice via manual LNURL resolution`);
-  const payResult = await phoenixd.payInvoice({
-    invoice: invoiceData.pr,
-  });
-
-  return {
-    recipientAmountSat: payResult.recipientAmountSat,
-    routingFeeSat: payResult.routingFeeSat,
-    paymentId: payResult.paymentId,
-    paymentHash: payResult.paymentHash,
-    paymentPreimage: payResult.paymentPreimage,
-  };
-}
 
 interface RecurringPaymentWithContact {
   id: string;
@@ -229,8 +93,7 @@ export async function executeRecurringPayment(
 
     // Execute payment based on address type
     if (address.type === 'lightning_address') {
-      // Use fallback function that tries manual LNURL resolution if phoenixd can't resolve
-      paymentResult = await payLnAddressWithFallback({
+      paymentResult = await payLightningAddress(phoenixd, {
         address: address.address,
         amountSat,
         message: note || `Recurring payment to ${contact.name}`,

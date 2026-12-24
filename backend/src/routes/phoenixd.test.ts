@@ -373,18 +373,123 @@ describe('Phoenixd Routes', () => {
       expect(response.body.error).toBe('payment could not be sent through existing channels');
     });
 
-    it('should handle DNS resolution failure', async () => {
-      mockPhoenixd.payLnAddress.mockRejectedValueOnce(
-        new Error('cannot resolve address: could not connect to domain.com')
-      );
+    describe('manual LNURL fallback', () => {
+      const payment = {
+        recipientAmountSat: 1000,
+        routingFeeSat: 5,
+        paymentId: 'pay-fallback',
+        paymentHash: 'a'.repeat(64),
+        paymentPreimage: 'b'.repeat(64),
+      };
+      const mockFetch = vi.fn();
 
-      const response = await request(app).post('/api/phoenixd/paylnaddress').send({
-        address: 'user@domain.com',
-        amountSat: '1000',
+      function serveLnurl(invoice = { pr: 'lnbc-invoice' }) {
+        mockFetch
+          .mockResolvedValueOnce(
+            Response.json({
+              tag: 'payRequest',
+              callback: 'https://domain.com/callback',
+              minSendable: 1000,
+              maxSendable: 100000000,
+            })
+          )
+          .mockResolvedValueOnce(Response.json(invoice));
+      }
+
+      function pay(address = 'user@domain.com') {
+        return request(app).post('/api/phoenixd/paylnaddress').send({ address, amountSat: '1000' });
+      }
+
+      beforeEach(() => {
+        vi.stubGlobal('fetch', mockFetch);
+        vi.spyOn(console, 'log').mockImplementation(() => {});
+        mockPhoenixd.payLnAddress.mockRejectedValue(
+          new Error(
+            'Phoenixd API error: 500 - cannot resolve address: could not connect to domain.com'
+          )
+        );
       });
 
-      // Should fail since manual LNURL resolution would also fail
-      expect(response.status).toBe(500);
+      afterEach(() => {
+        vi.unstubAllGlobals();
+      });
+
+      it('should pay the invoice when its amount is the requested one', async () => {
+        serveLnurl();
+        mockPhoenixd.decodeInvoice.mockResolvedValueOnce({ amount: 1000000 });
+        mockPhoenixd.payInvoice.mockResolvedValueOnce(payment);
+
+        const response = await pay();
+
+        expect(response.status).toBe(200);
+        expect(response.body).toEqual(payment);
+        expect(mockFetch.mock.calls[0][0]).toBe('https://domain.com/.well-known/lnurlp/user');
+        expect(mockFetch.mock.calls[1][0]).toBe('https://domain.com/callback?amount=1000000');
+        expect(mockPhoenixd.payInvoice).toHaveBeenCalledWith({
+          invoice: 'lnbc-invoice',
+          amountSat: 1000,
+        });
+      });
+
+      it.each([
+        ['larger', { amount: 50000000 }],
+        ['smaller', { amount: 999000 }],
+        ['missing', {}],
+      ])('should not pay an invoice whose amount is %s', async (_case, decoded) => {
+        serveLnurl();
+        mockPhoenixd.decodeInvoice.mockResolvedValueOnce(decoded);
+        mockPhoenixd.payInvoice.mockResolvedValueOnce(payment);
+
+        const response = await pay();
+
+        expect(response.status).toBe(500);
+        expect(response.body.error).toContain('does not match the requested amount');
+        expect(mockPhoenixd.payInvoice).not.toHaveBeenCalled();
+      });
+
+      it.each([
+        "invoice's amount doesn't match input",
+        'response from domain.com is too large',
+        'amount too small (min=5000000 msat)',
+      ])('should not retry an address phoenixd rejected: %s', async (reason) => {
+        mockPhoenixd.payLnAddress.mockReset();
+        mockPhoenixd.payLnAddress.mockRejectedValueOnce(
+          new Error(`Phoenixd API error: 500 - cannot resolve address: ${reason}`)
+        );
+
+        const response = await pay();
+
+        expect(response.status).toBe(500);
+        expect(response.body.error).toContain(reason);
+        expect(mockFetch).not.toHaveBeenCalled();
+      });
+
+      it.each(['user@domain.com/path', 'user@domain.com:8443', 'a/../b@domain.com', 'user@host'])(
+        'should not fetch the malformed address %s',
+        async (address) => {
+          const response = await pay(address);
+
+          expect(response.status).toBe(500);
+          expect(response.body.error).toBe('Invalid Lightning Address format');
+          expect(mockFetch).not.toHaveBeenCalled();
+        }
+      );
+
+      it('should reject an oversized LNURL response', async () => {
+        mockFetch.mockResolvedValueOnce(new Response(' '.repeat(1000001)));
+
+        const response = await pay();
+
+        expect(response.status).toBe(500);
+        expect(response.body.error).toContain('too large');
+      });
+
+      it('should fail when the address domain is unreachable', async () => {
+        mockFetch.mockRejectedValueOnce(new Error('fetch failed'));
+
+        expect((await pay()).status).toBe(500);
+        expect(mockPhoenixd.payInvoice).not.toHaveBeenCalled();
+      });
     });
 
     it('should pass message parameter to phoenixd', async () => {
