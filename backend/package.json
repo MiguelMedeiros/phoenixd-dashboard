@@ -23,10 +23,10 @@
     "@prisma/client": "^6.19.3",
     "bcrypt": "^6.0.0",
     "cookie-parser": "^1.4.7",
-    "cors": "^2.8.5",
+    "cors": "^2.8.6",
     "dockerode": "^4.0.9",
     "express": "^4.21.2",
-    "ws": "^8.23.0"
+    "ws": "^8.23.4"
   },
   "devDependencies": {
     "@eslint/js": "^9.17.0",
@@ -36,16 +36,16 @@
     "@types/dockerode": "^3.3.47",
     "@types/express": "^5.0.0",
     "@types/node": "^22.10.2",
-    "@types/supertest": "^6.0.2",
-    "@types/ws": "^8.5.13",
+    "@types/supertest": "^7.2.1",
+    "@types/ws": "^8.18.2",
     "eslint": "^9.17.0",
     "globals": "^15.14.0",
-    "prettier": "^3.4.2",
+    "prettier": "^3.10.3",
     "prisma": "^6.19.3",
-    "supertest": "^7.0.0",
-    "tsx": "^4.19.2",
+    "supertest": "^7.3.2",
+    "tsx": "^4.23.16",
     "typescript": "^5.7.2",
-    "typescript-eslint": "^8.18.2",
+    "typescript-eslint": "^8.77.0",
     "vitest": "^4.1.12"
   },
   "overrides": {
